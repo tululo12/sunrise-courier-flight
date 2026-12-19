@@ -6,9 +6,12 @@
 
 **Sunrise Courier** — a dawn mail flight over a waking archipelago. You pilot
 a huge red biplane with a satchel of letters, a streaming scarf and one job:
-deliver at least 8 letters to the lighthouse beacon before the sun is fully
-up. Thread the golden rings for combo points, scoop up the floating letters,
-and keep clear of the lightning storm clouds that patrol the route.
+deliver at least 8 letters to the giant candy-striped lighthouse before the
+sun is fully up. The goal lighthouse stays in sight on the horizon the whole
+route, growing as you close in. Thread the golden rings for combo points,
+scoop up the floating letters, and keep clear of the angry lightning storm
+clouds that patrol the route — past a living harbour town of colourful
+houses, a clock tower, bunting, sailboats and a fleet of mail balloons.
 
 ## How to fly
 
