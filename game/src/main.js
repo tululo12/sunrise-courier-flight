@@ -4,7 +4,8 @@
 // beacon with the mail before the sun is fully up.
 import {
   INK, W, H, seeded, drawSky, drawCloud, drawStorm, drawSea,
-  drawIsland, drawRing, drawLetter, drawBird, drawPlane, pill, bigText,
+  drawIsland, drawHarbour, drawBalloon, drawLighthouse, drawRing,
+  drawLetter, drawBird, drawPlane, pill, bigText, posterText, setMood,
 } from './art.js';
 
 const canvas = document.getElementById('sky');
@@ -29,7 +30,7 @@ function freshState() {
   for (let i = 0; i < 16; i++) {
     letters.push({ x: 800 + i * 560 + rnd() * 220, y: 150 + rnd() * 380, got: false });
   }
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 6; i++) {
     storms.push({ x: 1700 + i * 940 + rnd() * 300, y: 170 + rnd() * 330, s: 1.05 + rnd() * 0.35, hit: false });
   }
   return {
@@ -163,35 +164,44 @@ function drawWorld() {
   for (let i = 0; i < 9; i++) {
     const cx = ((cloudRnd() * 2200 - cam * 0.22) % 2200 + 2200) % 2200 - 260;
     const cy = 84 + cloudRnd() * 240;
-    const cs = 0.75 + cloudRnd() * 0.7;
+    const cs = 0.6 + cloudRnd() * 0.45;
     if (cx > 860 && cy < 300) continue; // keep the sun's face clear
     drawCloud(ctx, cx, cy, cs);
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     const bx = ((i * 430 - cam * 0.4 - state.t * 26) % 1900 + 1900) % 1900 - 200;
     drawBird(ctx, bx, 120 + (i % 3) * 64, 0.9, state.t + i);
   }
 
+  // A fleet of mail balloons drifts through the midground.
+  for (let i = 0; i < 3; i++) {
+    const bx = ((i * 720 + 300 - cam * 0.3) % 2240 + 2240) % 2240 - 240;
+    const by = 168 + (i % 2) * 150;
+    if (bx > 880 && by < 320) continue; // keep the sun's face clear
+    drawBalloon(ctx, bx, by, 0.66 + (i % 2) * 0.14, i, state.t);
+  }
+
   drawSea(ctx, cam, state.t);
-  const kinds = ['palms', 'village', 'palms', 'village'];
+  drawHarbour(ctx, cam, state.t);
+  const kinds = ['palms', 'palms', 'village', 'palms'];
   for (let i = 0; i < 6; i++) {
     const ix = i * 1750 - (cam * 0.72 % 10500) + 420;
-    if (ix > -420 && ix < W + 420) drawIsland(ctx, ix, kinds[i % kinds.length]);
+    if (ix > -460 && ix < W + 460) drawIsland(ctx, ix, kinds[i % kinds.length], 0.94);
   }
-  // The destination lighthouse grows on the horizon near the end.
-  const beaconX = ROUTE - cam + 330;
-  if (beaconX < W + 500) {
-    drawIsland(ctx, beaconX + 120, 'lighthouse');
-    ctx.save();
-    ctx.globalAlpha = 0.35 + Math.sin(state.t * 3) * 0.12;
-    ctx.beginPath();
-    ctx.moveTo(beaconX + 136, 266);
-    ctx.lineTo(beaconX - 560, 150);
-    ctx.lineTo(beaconX - 560, 400);
-    ctx.closePath();
-    ctx.fillStyle = '#ffe66d';
-    ctx.fill();
-    ctx.restore();
+  // The giant destination lighthouse is always in sight on the horizon,
+  // growing as the route runs down; on a win it fills the right shore.
+  const frac = Math.min(1, state.dist / ROUTE);
+  if (state.mode === 'win') {
+    drawLighthouse(ctx, 1102, 624, 1.18, state.t);
+  } else {
+    const beaconX = ROUTE - cam + 330;
+    if (beaconX < W + 260) {
+      drawLighthouse(ctx, beaconX + 150, 624, 0.55 + frac * 0.75, state.t);
+    } else {
+      drawLighthouse(ctx, 1172, 624, 0.42 + frac * 0.32, state.t);
+      pill(ctx, 1096, 612 - (0.42 + frac * 0.32) * 520 - 36, 152, 40);
+      bigText(ctx, '★ GOAL ★', 1172, 612 - (0.42 + frac * 0.32) * 520 - 15, 25, '#ffd23f');
+    }
   }
 
   for (const ring of state.ringsList) {
@@ -207,11 +217,11 @@ function drawWorld() {
     if (x > -260 && x < W + 260) drawStorm(ctx, x, storm.y, storm.s, state.t);
   }
 
-  const tilt = Math.max(-0.34, Math.min(0.42, state.vy / 1150));
+  const tilt = state.shotTilt ?? Math.max(-0.34, Math.min(0.42, state.vy / 1150));
   drawPlane(ctx, state.planeX, state.y, tilt, state.t, state.t < state.hurtUntil, state.planeScale);
 
   // Speed streaks sell the motion.
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.strokeStyle = 'rgba(255,225,180,0.55)';
   ctx.lineWidth = 6;
   ctx.lineCap = 'round';
   const streakRnd = seeded(99);
@@ -228,17 +238,17 @@ function drawWorld() {
 function drawHud() {
   pill(ctx, 24, 22, 330, 64);
   drawLetter(ctx, 74, 54, 0.62, state.t);
-  bigText(ctx, `${state.letters} / ${LETTERS_TO_WIN} LETTERS`, 112, 56, 34, INK, 'left');
+  bigText(ctx, `${state.letters} / ${LETTERS_TO_WIN} LETTERS`, 112, 56, 32, '#ffffff', 'left');
 
   pill(ctx, 378, 22, 250, 64);
-  bigText(ctx, `RINGS ${state.rings}/12`, 503, 56, 34, '#e07b00');
+  bigText(ctx, `RINGS ${state.rings}/12`, 503, 56, 32, '#ffd23f');
 
   pill(ctx, 652, 22, 252, 64);
-  bigText(ctx, `SCORE ${state.score}`, 778, 56, 34, INK);
+  bigText(ctx, `SCORE ${state.score}`, 778, 56, 32, '#ffffff');
 
-  pill(ctx, 928, 22, 328, 64, state.timeLeft < 15 ? '#ffd6dd' : '#ffffff');
-  bigText(ctx, `DAWN ${Math.max(0, Math.ceil(state.timeLeft))}s`, 1092, 56, 36,
-    state.timeLeft < 15 ? '#c9184a' : INK);
+  pill(ctx, 928, 22, 328, 64);
+  bigText(ctx, `DAWN ${Math.max(0, Math.ceil(state.timeLeft))}s`, 1092, 56, 34,
+    state.timeLeft < 15 ? '#ff5964' : '#ffd23f');
 
   // Hull hearts, bottom left; route progress along the bottom.
   for (let i = 0; i < 3; i++) {
@@ -250,10 +260,10 @@ function drawHud() {
     ctx.bezierCurveTo(-34, -6, -18, -30, 0, -14);
     ctx.bezierCurveTo(18, -30, 34, -6, 0, 20);
     ctx.closePath();
-    ctx.fillStyle = i < state.hull ? '#ff6b8a' : '#d9dee6';
+    ctx.fillStyle = i < state.hull ? '#ff2e4d' : 'rgba(40,26,74,0.85)';
     ctx.fill();
     ctx.lineWidth = 5;
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = i < state.hull ? '#ffd76a' : 'rgba(255,195,90,0.5)';
     ctx.stroke();
     ctx.restore();
   }
@@ -261,51 +271,68 @@ function drawHud() {
   const frac = Math.min(1, state.dist / ROUTE);
   ctx.beginPath();
   ctx.roundRect(258, 653, 990 * frac, 24, 12);
-  ctx.fillStyle = '#2ee6b5';
+  const pg = ctx.createLinearGradient(258, 0, 1248, 0);
+  pg.addColorStop(0, '#ff8c42');
+  pg.addColorStop(0.6, '#ffb347');
+  pg.addColorStop(1, '#ffd76a');
+  ctx.fillStyle = pg;
   ctx.fill();
-  bigText(ctx, 'LIGHTHOUSE', 1218, 666, 24, INK, 'right');
+  bigText(ctx, '★ LIGHTHOUSE', 1218, 666, 24, '#ffd23f', 'right');
 
   if (state.flash && state.t < state.flashUntil) {
-    bigText(ctx, state.flash, W / 2, 150, 54, '#ffe066');
+    bigText(ctx, state.flash, W / 2, 150, 56, '#ffd23f');
   }
   if (state.paused) bigText(ctx, 'PAUSED — P TO FLY', W / 2, 330, 64, '#ffffff');
 }
 
 function drawTitle() {
-  bigText(ctx, 'SUNRISE', 396, 116, 112, '#ffe066');
-  bigText(ctx, 'COURIER', 396, 222, 112, '#ff6b8a');
-  pill(ctx, 96, 282, 600, 58, '#ffffff');
-  bigText(ctx, 'Deliver 8 letters before full sunrise!', 396, 312, 30, INK);
-  pill(ctx, 66, 516, 660, 66, '#ffe066');
-  bigText(ctx, 'HOLD SPACE TO CLIMB · RELEASE TO DIVE', 396, 550, 31, INK);
-  bigText(ctx, 'Thread golden rings · dodge storm clouds', 396, 622, 30, '#ffffff');
+  posterText(ctx, 'SUNRISE', 386, 104, 128, 'gold');
+  posterText(ctx, 'COURIER', 386, 226, 128, 'rose');
+  pill(ctx, 56, 296, 660, 64);
+  bigText(ctx, 'Deliver 8 letters before full sunrise!', 386, 329, 32, '#ffd76a');
+  pill(ctx, 26, 502, 720, 72);
+  bigText(ctx, 'HOLD SPACE TO CLIMB · RELEASE TO DIVE', 386, 539, 33, '#ffffff');
+  pill(ctx, 66, 592, 640, 58);
+  bigText(ctx, 'Thread golden rings · dodge storm clouds', 386, 622, 30, '#ffd76a');
 }
 
 function drawEnd(win) {
-  // Confetti letters rain on a win; smoke curls on a loss.
   if (win) {
+    // Confetti explosion over the full dawn, letters raining down.
     const rnd = seeded(2026);
-    for (let i = 0; i < 16; i++) {
-      drawLetter(ctx, 70 + rnd() * 1140, 70 + rnd() * 430, 0.55 + rnd() * 0.5, state.t + i);
+    const cols = ['#ffd23f', '#ff5964', '#7ae0d4', '#ff8fab', '#ffffff', '#ff9500'];
+    for (let i = 0; i < 150; i++) {
+      const cx = rnd() * W, cy = rnd() * 620;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rnd() * Math.PI);
+      ctx.fillStyle = cols[i % cols.length];
+      if (i % 3 === 0) { ctx.beginPath(); ctx.arc(0, 0, 5 + rnd() * 4, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-8, -3, 16, 6);
+      ctx.restore();
+    }
+    for (let i = 0; i < 22; i++) {
+      drawLetter(ctx, 60 + rnd() * 1160, 56 + rnd() * 520, 0.5 + rnd() * 0.55, state.t + i);
     }
   } else {
-    for (let i = 0; i < 6; i++) {
-      drawCloud(ctx, 300 + i * 62, state.y - 130 - i * 26, 0.55 + i * 0.1, '#e8e4f5');
+    for (let i = 0; i < 7; i++) {
+      drawCloud(ctx, 260 + i * 66, state.y - 150 - i * 24, 0.6 + i * 0.1, '#storm');
     }
   }
-  pill(ctx, 290, 96, 700, 150, win ? '#ffe066' : '#ffd6dd');
-  bigText(ctx, win ? 'MAIL DELIVERED!' : 'STORMED OUT!', W / 2, 158, 76, win ? '#f2545f' : '#c9184a');
-  bigText(ctx, win ? 'The islands wake to good news' : state.endReason, W / 2, 216, 31, INK);
+  pill(ctx, 220, 72, 840, 176);
+  posterText(ctx, win ? 'MAIL DELIVERED!' : 'STORMED OUT!', W / 2, 142, 92, win ? 'gold' : 'rose');
+  bigText(ctx, win ? 'The islands wake to good news' : state.endReason, W / 2, 216, 34, '#ffd76a');
 
-  pill(ctx, 636, 420, 520, 196, '#ffffff');
-  bigText(ctx, `LETTERS  ${state.letters} / ${LETTERS_TO_WIN}`, 896, 464, 38, INK);
-  bigText(ctx, `RINGS  ${state.rings} / 12`, 896, 516, 38, '#e07b00');
-  bigText(ctx, `SCORE  ${state.score}`, 896, 570, 44, '#06a67e');
-  pill(ctx, 706, 630, 380, 52, '#ffe066');
-  bigText(ctx, 'PRESS SPACE TO FLY AGAIN', 896, 657, 25, INK);
+  pill(ctx, 600, 404, 560, 214);
+  bigText(ctx, `LETTERS  ${state.letters} / ${LETTERS_TO_WIN}`, 880, 454, 42, '#ffffff');
+  bigText(ctx, `RINGS  ${state.rings} / 12`, 880, 514, 42, '#ffd23f');
+  bigText(ctx, `SCORE  ${state.score}`, 880, 574, 50, '#2ee6a8');
+  pill(ctx, 680, 634, 400, 56);
+  bigText(ctx, 'PRESS SPACE TO FLY AGAIN', 880, 663, 27, '#ffd76a');
 }
 
 function render() {
+  setMood(state.mode === 'win' ? 'victory' : state.mode === 'lose' ? 'storm' : 'dawn');
   drawWorld();
   if (state.mode === 'title') drawTitle();
   else if (state.mode === 'win') drawEnd(true);
@@ -320,19 +347,24 @@ function applyShot(name) {
   state.t = 2.4;
   if (name === 'cover') {
     state.mode = 'title';
-    state.y = 446;
+    state.y = 438;
     state.dist = 420;
-    state.planeX = 872;
-    state.planeScale = 1.12;
-    state.ringsList[0].x = state.dist + 1120;
-    state.ringsList[0].y = 238;
-    state.lettersList[0].x = state.dist + 760;
-    state.lettersList[0].y = 150;
+    state.planeX = 812;
+    state.planeScale = 1.18;
+    state.shotTilt = -0.17;
+    state.ringsList[0].x = state.dist + 1700;
+    state.ringsList[0].y = 512;
+    state.stormsList.forEach((st, i) => { st.x = state.dist + 1800 + i * 500; });
+    state.lettersList[0].x = state.dist + 700;
+    state.lettersList[0].y = 148;
   } else if (name === 'play') {
     state.mode = 'play';
     state.dist = 2380;
-    state.y = 318;
+    state.y = 322;
     state.vy = -190;
+    state.planeX = 352;
+    state.planeScale = 1.06;
+    state.shotTilt = -0.15;
     state.letters = 5;
     state.rings = 4;
     state.combo = 3;
@@ -342,23 +374,26 @@ function applyShot(name) {
     state.lettersList.forEach((l) => { l.got = l.x < state.dist; });
     // Frame the next three beats of the route ahead of the nose.
     const ring = state.ringsList.find((r) => !r.done);
-    ring.x = state.dist + 880; ring.y = 302;
+    ring.x = state.dist + 852; ring.y = 296;
     const letter = state.lettersList.find((l) => !l.got);
     letter.x = state.dist + 640; letter.y = 168;
     const storm = state.stormsList[2];
-    storm.x = state.dist + 1140; storm.y = 486; storm.s = 1.15;
+    storm.x = state.dist + 780; storm.y = 522; storm.s = 1.02;
     // Keep the framed beats from stacking on top of each other.
     for (const r of state.ringsList) {
       if (r !== ring && Math.abs(r.x - ring.x) < 420) r.x += 640;
     }
     for (const s of state.stormsList) {
-      if (s !== storm && Math.abs(s.x - (state.dist + 330)) < 380) s.x += 980;
+      if (s !== storm && s.x - state.dist > -400 && s.x - state.dist < 1500) s.x += 2400;
     }
     flash('PERFECT RING! +400', 99);
   } else if (name === 'victory') {
     state.mode = 'win';
     state.dist = ROUTE - 260;
-    state.y = 372;
+    state.y = 392;
+    state.planeX = 318;
+    state.planeScale = 1.06;
+    state.shotTilt = -0.12;
     state.letters = 11;
     state.rings = 10;
     state.hull = 2;
@@ -367,8 +402,17 @@ function applyShot(name) {
   } else if (name === 'defeat') {
     state.mode = 'lose';
     state.dist = 5210;
-    state.y = 448;
+    state.y = 452;
     state.vy = 260;
+    state.planeX = 340;
+    state.planeScale = 1.06;
+    state.shotTilt = 0.3;
+    const bigStorm = state.stormsList[0];
+    bigStorm.x = state.dist + 780; bigStorm.y = 244; bigStorm.s = 1.06;
+    for (const s of state.stormsList) {
+      if (s !== bigStorm && s.x - state.dist > -400 && s.x - state.dist < 1500) s.x += 2400;
+    }
+    state.ringsList.forEach((r) => { const rx = r.x - state.dist; if (rx > -300 && rx < 1500) r.x += 2400; });
     state.letters = 6;
     state.rings = 5;
     state.hull = 0;
@@ -380,6 +424,10 @@ function applyShot(name) {
 }
 
 if (shot) {
+  document.getElementById('bar').style.display = 'none';
+  const stage = document.getElementById('stage');
+  stage.style.cssText = 'position:fixed;inset:0;width:1280px;height:720px;';
+  document.body.style.cssText = 'margin:0;min-height:0;display:block;';
   applyShot(shot);
 } else {
   let last = performance.now();
